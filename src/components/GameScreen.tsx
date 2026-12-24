@@ -5,16 +5,16 @@ import { seatGroups } from '../seats';
 import { colors } from '../theme';
 import { useStayAwake } from '../useStayAwake';
 import { Button } from './Button';
-import { CommanderDamageSheet } from './CommanderDamageSheet';
+import { CountersSheet } from './CountersSheet';
 import { PlayerPanel } from './PlayerPanel';
 
-type Overlay = { kind: 'menu' } | { kind: 'damage'; player: number } | null;
+type Overlay = { kind: 'menu' } | { kind: 'counters'; player: number } | null;
 
 type Props = { game: Game; dispatch: (action: Action) => void; onNewGame: () => void };
 
 export function GameScreen({ game, dispatch, onNewGame }: Props) {
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const { players, past } = game;
+  const { players, holders, past } = game;
   useStayAwake(players);
   const { width, height } = useWindowDimensions();
   const landscape = width > height;
@@ -33,18 +33,22 @@ export function GameScreen({ game, dispatch, onNewGame }: Props) {
     return () => subscription.remove();
   }, [overlay]);
 
-  if (overlay?.kind === 'damage') {
+  if (overlay?.kind === 'counters') {
     const { player } = overlay;
     const angle = groups.flat().find((seat) => seat.player === player)!.angle;
     return (
-      <CommanderDamageSheet
-        player={players[player]}
+      <CountersSheet
+        players={players}
         index={player}
         angle={angle}
         commanders={commanders}
         onDamage={(commander, amount) =>
           dispatch({ type: 'commanderDamage', player, commander, amount })
         }
+        holders={holders}
+        onCast={(commander, amount) => dispatch({ type: 'cast', player, commander, amount })}
+        onCounter={(counter, amount) => dispatch({ type: 'counter', player, counter, amount })}
+        onBadge={(badge, holder) => dispatch({ type: 'badge', badge, holder })}
         onClose={close}
       />
     );
@@ -95,7 +99,8 @@ export function GameScreen({ game, dispatch, onNewGame }: Props) {
                 defeat={defeatOf(players[seat.player], commanders)}
                 isWinner={winner === seat.player}
                 onLife={(amount) => dispatch({ type: 'life', player: seat.player, amount })}
-                onOpenDamage={() => setOverlay({ kind: 'damage', player: seat.player })}
+                holders={holders}
+                onOpenCounters={() => setOverlay({ kind: 'counters', player: seat.player })}
               />
             ))}
           </View>

@@ -37,7 +37,7 @@ npm run lint
 ## Where things are
 
 - `src/game.ts`: all rules and state changes, with no UI code. Tests are in `src/game.test.ts`.
-- `src/components/`: the setup screen, the table, and the commander damage sheet.
+- `src/components/`: the setup screen, the table, and the counters sheet (commander damage, poison, tax and so on).
 - `src/seats.ts`: who sits where in portrait and landscape.
 - `public/`, `scripts/make-service-worker.js`: home screen install and offline support.
 - `src/storage.ts`: saves the current game on the device.

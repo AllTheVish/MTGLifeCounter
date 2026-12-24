@@ -5,7 +5,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { GameScreen } from './src/components/GameScreen';
 import { SetupScreen } from './src/components/SetupScreen';
 import { reducer } from './src/game';
-import { loadPlayers, savePlayers } from './src/storage';
+import { loadTable, saveTable } from './src/storage';
 import { colors } from './src/theme';
 
 export default function App() {
@@ -14,16 +14,15 @@ export default function App() {
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
-    loadPlayers().then((players) => {
-      if (players) dispatch({ type: 'load', players });
+    loadTable().then((table) => {
+      if (table) dispatch({ type: 'load', table });
       setReady(true);
     });
   }, []);
 
-  const players = game?.players;
   useEffect(() => {
-    if (players) savePlayers(players);
-  }, [players]);
+    if (game) saveTable({ players: game.players, holders: game.holders });
+  }, [game]);
 
   return (
     <SafeAreaProvider style={styles.app}>

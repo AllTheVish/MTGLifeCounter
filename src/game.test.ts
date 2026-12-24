@@ -1,4 +1,4 @@
-import { Action, commandersOf, defeatOf, Game, reducer, winnerOf } from './game';
+import { Action, commandersOf, defeatOf, Game, reducer, restoreTable, taxOf, winnerOf } from './game';
 
 const setup = (count: number, partners: number[] = []) =>
   Array.from({ length: count }, (_, i) => ({ name: `P${i + 1}`, hasPartner: partners.includes(i) }));
@@ -82,4 +82,44 @@ test('undo reverses commander damage and restart', () => {
 test('the winner is the last player standing', () => {
   expect(winnerOf(play(3, [life(0, -40)]).players)).toBeNull();
   expect(winnerOf(play(3, [life(0, -40), hit(2, '1:0', 21)]).players)).toBe(1);
+});
+
+const poison = (player: number, amount: number): Action => ({
+  type: 'counter', player, counter: 'poison', amount,
+});
+
+test('10 poison is lethal, 9 is not, and other counters never are', () => {
+  expect(defeat(play(2, [poison(0, 9)]), 0)).toBeNull();
+  expect(defeat(play(2, [poison(0, 9), poison(0, 1)]), 0)).toEqual({ reason: 'poison' });
+  expect(defeat(play(2, [{ type: 'counter', player: 0, counter: 'energy', amount: 50 }]), 0)).toBeNull();
+});
+
+test('counters stop at zero and leave life alone', () => {
+  const { players } = play(2, [poison(0, 2), poison(0, -5)]);
+  expect(players[0]).toMatchObject({ life: 40, counters: { poison: 0 } });
+});
+
+test('commander tax is 2 per cast, separately for each partner', () => {
+  const cast = (commander: string): Action => ({ type: 'cast', player: 0, commander, amount: 1 });
+  const { casts } = play(2, [cast('0:0'), cast('0:0'), cast('0:1')], [0]).players[0];
+  expect([taxOf(0), taxOf(casts['0:0']), taxOf(casts['0:1'])]).toEqual([0, 4, 2]);
+});
+
+test('a badge moves between players, and undo and restart cover it', () => {
+  const crown = (holder: number | null): Action => ({ type: 'badge', badge: 'monarch', holder });
+  expect(play(3, [crown(0), crown(2)]).holders).toEqual({ monarch: 2, initiative: null });
+  expect(play(3, [crown(0), crown(2), { type: 'undo' }]).holders.monarch).toBe(0);
+  expect(play(3, [crown(0), { type: 'restart' }]).holders.monarch).toBeNull();
+  expect(play(3, [crown(0), { type: 'restart' }, { type: 'undo' }]).holders.monarch).toBe(0);
+});
+
+test('games saved by the first release still load', () => {
+  const old = [
+    { name: 'A', hasPartner: false, life: 31, commanderDamage: { '1:0': 9 } },
+    { name: 'B', hasPartner: true, life: 40, commanderDamage: {} },
+  ];
+  const table = restoreTable(old as never);
+  expect(table.players[0]).toEqual({ ...old[0], casts: {}, counters: {} });
+  expect(table.holders).toEqual({ monarch: null, initiative: null });
+  expect(restoreTable(JSON.parse(JSON.stringify(table)))).toEqual(table);
 });

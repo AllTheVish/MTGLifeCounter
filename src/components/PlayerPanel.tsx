@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Commander, Defeat, Player } from '../game';
+import { Badge, Commander, Counter, Defeat, Player, taxOf } from '../game';
 import { Angle } from '../seats';
-import { colors, playerColors } from '../theme';
+import { badges, colors, counters, playerColors } from '../theme';
 import { Rotated } from './Rotated';
 
 /** Space one damage chip takes, including the gap after it. */
@@ -16,7 +16,8 @@ type Props = {
   defeat: Defeat | null;
   isWinner: boolean;
   onLife: (amount: number) => void;
-  onOpenDamage: () => void;
+  holders: Record<Badge, number | null>;
+  onOpenCounters: () => void;
 };
 
 /** Running total of recent life changes, e.g. "-7" after seven quick taps. */
@@ -33,20 +34,49 @@ function useRecentChange(life: number) {
   return change;
 }
 
+const defeatText = (defeat: Defeat) => {
+  if (defeat.reason === 'commander') return `Out: 21 from ${defeat.commander.label}`;
+  return defeat.reason === 'poison' ? 'Out: 10 poison' : 'Out: no life left';
+};
+
+/** Counters in play, as icons to show and as words for screen readers. */
+function summarize(player: Player, own: Commander[]) {
+  const held = (Object.keys(counters) as Counter[])
+    .map((key) => ({ ...counters[key], value: player.counters[key] ?? 0 }))
+    .filter((c) => c.value > 0);
+  const taxes = own.map((c) => taxOf(player.casts[c.id] ?? 0));
+  const taxed = taxes.some((tax) => tax > 0);
+  return {
+    text: [
+      ...held.map((c) => `${c.icon}${c.value}`),
+      ...(taxed ? [`Tax ${taxes.join('/')}`] : []),
+    ].join(' '),
+    spoken: [
+      ...held.map((c) => `${c.value} ${c.name.toLowerCase()}`),
+      ...(taxed ? [`commander tax ${taxes.join(' and ')}`] : []),
+    ].join(', '),
+  };
+}
+
 export function PlayerPanel(props: Props) {
-  const { player, index, angle, commanders, defeat, isWinner, onLife, onOpenDamage } = props;
+  const { player, index, angle, commanders, defeat, isWinner, holders } = props;
+  const { onLife, onOpenCounters } = props;
   const change = useRecentChange(player.life);
   const hits = commanders
     .map((c) => ({ ...c, damage: player.commanderDamage[c.id] ?? 0 }))
     .filter((c) => c.damage > 0)
     .sort((a, b) => b.damage - a.damage);
 
-  let status = change === 0 ? ' ' : change > 0 ? `+${change}` : `−${-change}`;
-  if (isWinner) status = 'Winner!';
-  if (defeat) {
-    status =
-      defeat.reason === 'life' ? 'Out: no life left' : `Out: 21 from ${defeat.commander.label}`;
-  }
+  const summary = summarize(player, commanders.filter((c) => c.owner === index));
+  const held = (Object.keys(badges) as Badge[]).filter((key) => holders[key] === index);
+
+  // One line under the name, showing the most urgent thing.
+  let status = summary.text || ' ';
+  let spokenStatus = summary.spoken;
+  const showsSummary = !defeat && !isWinner && change === 0;
+  if (defeat) status = spokenStatus = defeatText(defeat);
+  else if (isWinner) status = spokenStatus = 'Winner!';
+  else if (change !== 0) status = spokenStatus = change > 0 ? `+${change}` : `−${-change}`;
 
   const half = (sign: 1 | -1) => (
     <Pressable
@@ -88,14 +118,21 @@ export function PlayerPanel(props: Props) {
                 {half(1)}
               </View>
               <View style={styles.header}>
-                <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.name}>
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.2}
+                  accessibilityLabel={[player.name, ...held.map((key) => badges[key].name)].join(', ')}
+                  style={styles.name}
+                >
+                  {held.map((key) => `${badges[key].icon} `)}
                   {player.name}
                 </Text>
                 <Text
                   numberOfLines={1}
+                  accessibilityLabel={spokenStatus || undefined}
                   maxFontSizeMultiplier={1.2}
                   accessibilityLiveRegion="polite"
-                  style={[styles.status, defeat && styles.defeated]}
+                  style={[styles.status, showsSummary && styles.summary, defeat && styles.defeated]}
                 >
                   {status}
                 </Text>
@@ -115,13 +152,13 @@ export function PlayerPanel(props: Props) {
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`${player.name}: commander damage`}
-                onPress={onOpenDamage}
+                accessibilityLabel={`${player.name}: commander damage and counters`}
+                onPress={onOpenCounters}
                 style={({ pressed }) => [styles.damage, pressed && styles.damagePressed]}
               >
                 {hits.length === 0 && (
                   <Text maxFontSizeMultiplier={1.2} style={styles.damageText}>
-                    Commander damage
+                    Counters
                   </Text>
                 )}
                 {hits.slice(0, maxChips).map((hit) => (
@@ -158,6 +195,8 @@ const styles = StyleSheet.create({
   name: { color: colors.text, fontSize: 15, fontWeight: '600' },
   // Fixed height so the life total does not jump when a status appears.
   status: { color: colors.text, fontSize: 15, fontWeight: '700', minHeight: 20 },
+  // Smaller, so every counter at once still fits a six-player panel.
+  summary: { fontSize: 13 },
   defeated: { color: colors.danger },
   lifeArea: { flex: 1, justifyContent: 'center', pointerEvents: 'none' },
   life: { color: colors.text, fontWeight: '800', fontVariant: ['tabular-nums'] },
