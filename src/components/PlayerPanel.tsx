@@ -40,21 +40,13 @@ const defeatText = (defeat: Defeat) => {
 };
 
 /** Counters in play, as icons to show and as words for screen readers. */
-function summarize(player: Player, own: Commander[]) {
+function summarize(player: Player) {
   const held = (Object.keys(counters) as Counter[])
     .map((key) => ({ ...counters[key], value: player.counters[key] ?? 0 }))
     .filter((c) => c.value > 0);
-  const taxes = own.map((c) => taxOf(player.casts[c.id] ?? 0));
-  const taxed = taxes.some((tax) => tax > 0);
   return {
-    text: [
-      ...held.map((c) => `${c.icon}${c.value}`),
-      ...(taxed ? [`Tax ${taxes.join('/')}`] : []),
-    ].join(' '),
-    spoken: [
-      ...held.map((c) => `${c.value} ${c.name.toLowerCase()}`),
-      ...(taxed ? [`commander tax ${taxes.join(' and ')}`] : []),
-    ].join(', '),
+    text: held.map((c) => `${c.icon}${c.value}`).join(' '),
+    spoken: held.map((c) => `${c.value} ${c.name.toLowerCase()}`).join(', '),
   };
 }
 
@@ -67,13 +59,17 @@ export function PlayerPanel(props: Props) {
     .filter((c) => c.damage > 0)
     .sort((a, b) => b.damage - a.damage);
 
-  const summary = summarize(player, commanders.filter((c) => c.owner === index));
+  const summary = summarize(player);
+  const taxes = commanders
+    .filter((c) => c.owner === index)
+    .map((c) => taxOf(player.casts[c.id] ?? 0));
+  const taxed = taxes.some((tax) => tax > 0);
+  const taxWidth = taxes.length > 1 ? 72 : 52;
   const held = (Object.keys(badges) as Badge[]).filter((key) => holders[key] === index);
 
   // One line under the name, showing the most urgent thing.
   let status = summary.text || ' ';
   let spokenStatus = summary.spoken;
-  const showsSummary = !defeat && !isWinner && change === 0;
   if (defeat) status = spokenStatus = defeatText(defeat);
   else if (isWinner) status = spokenStatus = 'Winner!';
   else if (change !== 0) status = spokenStatus = change > 0 ? `+${change}` : `−${-change}`;
@@ -109,8 +105,12 @@ export function PlayerPanel(props: Props) {
         {({ width, height }) => {
           // The middle limit keeps short landscape panels clear of the button below.
           const lifeSize = Math.min(height * 0.42, (height - 110) * 1.2, width * 0.3, 150);
-          // Leave room for the button's padding and the "+n" overflow count.
-          const maxChips = Math.max(1, Math.floor((width - 44) / CHIP_WIDTH));
+          // What is left for chips beside the tax button, less this button's own padding.
+          const chipSpace = width - taxWidth - 42;
+          const fits = Math.floor(chipSpace / CHIP_WIDTH);
+          // Showing "+n" for the rest takes some of that space.
+          const maxChips =
+            hits.length <= fits ? fits : Math.max(1, Math.floor((chipSpace - 22) / CHIP_WIDTH));
           return (
             <View style={styles.fill}>
               <View style={[StyleSheet.absoluteFill, styles.halves]}>
@@ -121,7 +121,9 @@ export function PlayerPanel(props: Props) {
                 <Text
                   numberOfLines={1}
                   maxFontSizeMultiplier={1.2}
-                  accessibilityLabel={[player.name, ...held.map((key) => badges[key].name)].join(', ')}
+                  accessibilityLabel={[player.name, ...held.map((key) => badges[key].name)].join(
+                    ', ',
+                  )}
                   style={styles.name}
                 >
                   {held.map((key) => `${badges[key].icon} `)}
@@ -132,7 +134,7 @@ export function PlayerPanel(props: Props) {
                   accessibilityLabel={spokenStatus || undefined}
                   maxFontSizeMultiplier={1.2}
                   accessibilityLiveRegion="polite"
-                  style={[styles.status, showsSummary && styles.summary, defeat && styles.defeated]}
+                  style={[styles.status, defeat && styles.defeated]}
                 >
                   {status}
                 </Text>
@@ -150,31 +152,57 @@ export function PlayerPanel(props: Props) {
                   {player.life}
                 </Text>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${player.name}: commander damage and counters`}
-                onPress={onOpenCounters}
-                style={({ pressed }) => [styles.damage, pressed && styles.damagePressed]}
-              >
-                {hits.length === 0 && (
-                  <Text maxFontSizeMultiplier={1.2} style={styles.damageText}>
-                    Counters
-                  </Text>
-                )}
-                {hits.slice(0, maxChips).map((hit) => (
-                  <View key={hit.id} style={styles.chip}>
-                    <View style={[styles.dot, { backgroundColor: playerColors[hit.owner] }]} />
+              <View style={styles.buttons}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${player.name}: commander damage and counters`}
+                  onPress={onOpenCounters}
+                  style={({ pressed }) => [styles.damage, pressed && styles.damagePressed]}
+                >
+                  {hits.length === 0 && (
                     <Text maxFontSizeMultiplier={1.2} style={styles.damageText}>
-                      {hit.damage}
+                      Counters
                     </Text>
-                  </View>
-                ))}
-                {hits.length > maxChips && (
-                  <Text maxFontSizeMultiplier={1.2} style={styles.damageText}>
-                    +{hits.length - maxChips}
+                  )}
+                  {hits.slice(0, maxChips).map((hit) => (
+                    <View key={hit.id} style={styles.chip}>
+                      <View style={[styles.dot, { backgroundColor: playerColors[hit.owner] }]} />
+                      <Text maxFontSizeMultiplier={1.2} style={styles.damageText}>
+                        {hit.damage}
+                      </Text>
+                    </View>
+                  ))}
+                  {hits.length > maxChips && (
+                    <Text maxFontSizeMultiplier={1.2} style={styles.damageText}>
+                      +{hits.length - maxChips}
+                    </Text>
+                  )}
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${player.name}: commander tax ${taxes.join(' and ')}`}
+                  onPress={onOpenCounters}
+                  style={({ pressed }) => [
+                    styles.tax,
+                    { width: taxWidth },
+                    taxed && styles.taxDue,
+                    pressed && styles.taxPressed,
+                  ]}
+                >
+                  <Text
+                    allowFontScaling={false}
+                    style={[styles.taxLabel, taxed && styles.taxDueText]}
+                  >
+                    TAX
                   </Text>
-                )}
-              </Pressable>
+                  <Text
+                    allowFontScaling={false}
+                    style={[styles.taxValue, taxed && styles.taxDueText]}
+                  >
+                    {taxes.map((tax) => `+${tax}`).join(' ')}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
           );
         }}
@@ -184,7 +212,13 @@ export function PlayerPanel(props: Props) {
 }
 
 const styles = StyleSheet.create({
-  panel: { flex: 1, borderRadius: 16, overflow: 'hidden', borderWidth: 3, borderColor: 'transparent' },
+  panel: {
+    flex: 1,
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 3,
+    borderColor: 'transparent',
+  },
   winner: { borderColor: colors.accent },
   fill: { flex: 1, alignItems: 'center', paddingVertical: 8 },
   halves: { flexDirection: 'row' },
@@ -195,12 +229,35 @@ const styles = StyleSheet.create({
   name: { color: colors.text, fontSize: 15, fontWeight: '600' },
   // Fixed height so the life total does not jump when a status appears.
   status: { color: colors.text, fontSize: 15, fontWeight: '700', minHeight: 20 },
-  // Smaller, so every counter at once still fits a six-player panel.
-  summary: { fontSize: 13 },
   defeated: { color: colors.danger },
   lifeArea: { flex: 1, justifyContent: 'center', pointerEvents: 'none' },
   life: { color: colors.text, fontWeight: '800', fontVariant: ['tabular-nums'] },
   lifeDefeated: { color: colors.textMuted },
+  buttons: { flexDirection: 'row', gap: 6 },
+  tax: {
+    minHeight: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.38)',
+  },
+  taxDue: { backgroundColor: colors.accent },
+  taxPressed: { opacity: 0.7 },
+  taxLabel: {
+    color: colors.text,
+    fontSize: 11,
+    lineHeight: 13,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  taxValue: {
+    color: colors.text,
+    fontSize: 18,
+    lineHeight: 21,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  taxDueText: { color: colors.onAccent },
   damage: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -211,7 +268,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.38)',
   },
   damagePressed: { backgroundColor: 'rgba(0,0,0,0.6)' },
-  damageText: { color: colors.text, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  damageText: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.5, borderColor: colors.text },
 });
