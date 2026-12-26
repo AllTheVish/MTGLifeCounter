@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "MTG Life Counter",
+    "name": "MTG Life",
     "slug": "mtg-life-counter",
     "version": "1.0.0",
     "orientation": "default",
@@ -11,7 +11,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#101216",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

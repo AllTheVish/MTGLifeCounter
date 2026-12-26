@@ -1,4 +1,4 @@
-# MTG Life Counter
+# MTG Life
 
 Commander life counter for Android and iOS, built with Expo (React Native, TypeScript).
 
