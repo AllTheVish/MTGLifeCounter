@@ -51,7 +51,8 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Serve from the cache, falling back to the network. A new version is used from the next launch.
+// Serve from the cache, falling back to the network. A page keeps the version it started with until
+// it reloads; src/appUpdate.web.ts offers that.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const wanted = event.request.mode === 'navigate' ? './' : event.request;

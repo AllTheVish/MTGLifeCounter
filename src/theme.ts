@@ -9,10 +9,16 @@ export const colors = {
   accent: '#f2c14e',
   onAccent: '#1a1503',
   danger: '#ff8a80',
+  onDanger: '#2b0503',
 };
 
-/** One per seat. All are dark enough for white text. */
-export const playerColors = ['#a3312f', '#1f5fa8', '#2b7440', '#6d3f9c', '#96560f', '#0f6d73'];
+/** All are dark enough for white text. Saved games store the position, so only add to the end. */
+export const playerColors = [
+  '#a3312f', '#1f5fa8', '#2b7440', '#6d3f9c', '#96560f', '#0f6d73', '#b0306f', '#56616f',
+];
+export const playerColorNames = [
+  'Red', 'Blue', 'Green', 'Purple', 'Orange', 'Teal', 'Pink', 'Gray',
+];
 
 /** Shown on the sheet in this order, and on panels only once a player has some. */
 export const counters: Record<Counter, { name: string; icon: string }> = {

@@ -45,16 +45,6 @@
         flex: 1;
       }
     </style>
-    <script>
-      // sw.js only exists in production builds (see scripts/make-service-worker.js).
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('sw.js').catch((error) => {
-            console.warn('Offline support is unavailable:', error.message);
-          });
-        });
-      }
-    </script>
   </head>
 
   <body>

@@ -22,7 +22,7 @@ Source: GitHub Actions**. The repository name can be anything; the workflow pick
 
 To install on an iPhone, open the site in Safari, then Share > Add to Home Screen. Open it once
 from the new icon while online; after that it works offline. A new version downloads in the
-background and appears the next time the app is opened.
+background, then the Menu button turns gold and the menu offers "Update now".
 
 `npm run build:web` makes the same build locally in `dist/`.
 
@@ -40,4 +40,5 @@ npm run lint
 - `src/components/`: the setup screen, the table, and the counters sheet (commander damage, poison, tax and so on).
 - `src/seats.ts`: who sits where in portrait and landscape.
 - `public/`, `scripts/make-service-worker.js`: home screen install and offline support.
+- `src/appUpdate.web.ts`: registers the service worker and tells the app when an update is ready.
 - `src/storage.ts`: saves the current game on the device.

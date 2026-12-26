@@ -1,6 +1,17 @@
 export type Angle = 0 | 90 | 180 | -90;
 export type Seat = { player: number; angle: Angle };
 
+/** Players in the order they sit around the table. */
+export function aroundTable(groups: Seat[][]): number[] {
+  const pairs = groups.filter((group) => group.length === 2);
+  const ends = groups.filter((group) => group.length === 1);
+  return [
+    ...pairs.map(([first]) => first),
+    ...ends.map(([end]) => end),
+    ...pairs.map(([, second]) => second).reverse(),
+  ].map((seat) => seat.player);
+}
+
 /**
  * Seats around a phone lying flat, in groups of one or two players.
  *

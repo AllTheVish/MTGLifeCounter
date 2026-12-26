@@ -4,6 +4,7 @@ import {
   Badge,
   Commander,
   Counter,
+  isClose,
   LETHAL_COMMANDER_DAMAGE,
   LETHAL_POISON,
   Player,
@@ -11,6 +12,7 @@ import {
 } from '../game';
 import { Angle } from '../seats';
 import { badges, colors, counters, playerColors } from '../theme';
+import { useHold } from '../useHold';
 import { Button } from './Button';
 import { Rotated } from './Rotated';
 
@@ -78,7 +80,7 @@ export function CountersSheet(props: Props) {
         return (
           <View style={styles.sheet}>
             <View style={styles.header}>
-              <View style={[styles.life, { backgroundColor: playerColors[index] }]}>
+              <View style={[styles.life, { backgroundColor: playerColors[player.color] }]}>
                 <Text
                   allowFontScaling={false}
                   accessibilityLabel={`${player.life} life`}
@@ -108,12 +110,12 @@ export function CountersSheet(props: Props) {
                       onCast={(amount) => onCast(c.id, amount)}
                     />
                   ))}
-                  <Heading title="Damage taken from" note="Lowers life too. Hold for 5." />
+                  <Heading title="Damage taken from" note="Lowers life too. Hold to go by 5." />
                   {sources.map((c) => (
                     <CountCard
                       key={c.id}
                       width={card.width}
-                      color={playerColors[c.owner]}
+                      color={playerColors[c.color]}
                       name={
                         (c.owner === index ? 'Your own' : c.ownerName) +
                         (c.ordinal && c.owner === index ? ` (${c.ordinal})` : '')
@@ -130,7 +132,7 @@ export function CountersSheet(props: Props) {
 
               {tab === 'other' && (
                 <>
-                  <Heading title="Counters" note="Hold for 5." />
+                  <Heading title="Counters" note="Hold to go by 5." />
                   {(Object.keys(counters) as Counter[]).map((key) => (
                     <CountCard
                       key={key}
@@ -187,17 +189,18 @@ type RoundButtonProps = {
   onStep: (amount: number) => void;
 };
 
-/** Tap for 1, hold for 5. */
+/** Tap for 1, hold to go by 5. */
 function RoundButton({ sign, what, disabled, onStep }: RoundButtonProps) {
+  const hold = useHold(() => onStep(sign * HOLD_STEP), disabled);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${sign > 0 ? 'Add' : 'Remove'} 1 ${what}`}
-      accessibilityHint={`Hold for ${HOLD_STEP}`}
+      accessibilityHint={`Hold to go by ${HOLD_STEP}`}
       disabled={disabled}
       hitSlop={6}
       onPress={() => onStep(sign)}
-      onLongPress={() => onStep(sign * HOLD_STEP)}
+      {...hold}
       style={({ pressed }) => [
         styles.round,
         pressed && styles.roundPressed,
@@ -225,6 +228,7 @@ type CountCardProps = {
 
 function CountCard({ width, color, name, tag, what, value, limit, onStep }: CountCardProps) {
   const lethal = limit !== undefined && value >= limit;
+  const close = limit !== undefined && isClose(value, limit);
   return (
     <View style={[styles.card, { width, backgroundColor: color }, lethal && styles.cardLethal]}>
       <View style={styles.cardTop}>
@@ -255,11 +259,11 @@ function CountCard({ width, color, name, tag, what, value, limit, onStep }: Coun
               style={[
                 styles.fill,
                 { width: `${Math.min(100, (value / limit) * 100)}%` },
-                lethal && styles.fillLethal,
+                close && styles.fillClose,
               ]}
             />
           </View>
-          <Text maxFontSizeMultiplier={1.2} style={styles.limitText}>
+          <Text maxFontSizeMultiplier={1.2} style={[styles.limitText, close && styles.limitClose]}>
             {lethal ? 'Out!' : `${limit - value} left`}
           </Text>
         </View>
@@ -435,8 +439,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.38)',
   },
   fill: { height: 6, borderRadius: 3, backgroundColor: colors.text },
-  fillLethal: { backgroundColor: colors.danger },
+  fillClose: { backgroundColor: colors.danger },
   limitText: { color: colors.text, fontSize: 13, fontWeight: '600' },
+  limitClose: {
+    paddingHorizontal: 6,
+    borderRadius: 6,
+    overflow: 'hidden',
+    color: colors.onDanger,
+    backgroundColor: colors.danger,
+  },
 
   taxCard: {
     flexDirection: 'row',
