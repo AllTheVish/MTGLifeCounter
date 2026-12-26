@@ -125,7 +125,8 @@ export function PlayerPanel(props: Props) {
     .filter((c) => c.owner === index)
     .map((c) => taxOf(player.casts[c.id] ?? 0));
   const taxed = taxes.some((tax) => tax > 0);
-  const taxWidth = taxes.length > 1 ? 72 : 52;
+  const taxText = taxes.map((tax) => `+${tax}`).join(' ');
+  const taxWidth = Math.max(52, taxText.length * 10 + 14);
   const held = (Object.keys(badges) as Badge[]).filter((key) => holders[key] === index);
 
   // One line under the name, showing the most urgent thing.
@@ -158,8 +159,8 @@ export function PlayerPanel(props: Props) {
         {({ width, height }) => {
           // The middle limit keeps short landscape panels clear of the button below.
           const lifeSize = Math.min(height * 0.42, (height - 110) * 1.2, width * 0.3, 150);
-          // What is left for chips beside the tax button, less this button's own padding.
-          const chipSpace = width - taxWidth - 42;
+          // What is left for damage chips beside the tax, less the button's own padding.
+          const chipSpace = width - 36 - (taxed ? taxWidth + 8 : 0);
           const fits = Math.floor(chipSpace / CHIP_WIDTH);
           // Showing "+n" for the rest takes some of that space.
           const maxChips =
@@ -231,68 +232,54 @@ export function PlayerPanel(props: Props) {
                   </Text>
                 )}
               </View>
-              <View style={styles.buttons}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={[`${player.name}: commander damage and counters`, ...spokenHits].join(
-                    ', ',
-                  )}
-                  onPress={onOpenCounters}
-                  style={({ pressed }) => [styles.damage, pressed && styles.damagePressed]}
-                >
-                  {hits.length === 0 && (
-                    <Text maxFontSizeMultiplier={1.2} style={styles.damageText}>
-                      Counters
-                    </Text>
-                  )}
-                  {hits.slice(0, maxChips).map((hit) => (
-                    <View key={hit.id} style={[styles.chip, hit.close && styles.chipClose]}>
-                      <View style={[styles.dot, { backgroundColor: playerColors[hit.color] }]} />
-                      <Text
-                        maxFontSizeMultiplier={1.2}
-                        style={[styles.damageText, hit.close && styles.closeText]}
-                      >
-                        {hit.damage}
-                      </Text>
-                    </View>
-                  ))}
-                  {hits.length > maxChips && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={[
+                  `${player.name}: commander tax, damage and counters`,
+                  ...(taxed ? [`tax ${taxes.join(' and ')}`] : []),
+                  ...spokenHits,
+                ].join(', ')}
+                onPress={onOpenCounters}
+                style={({ pressed }) => [styles.damage, pressed && styles.damagePressed]}
+              >
+                {hits.length === 0 && (
+                  <Text maxFontSizeMultiplier={1.2} style={styles.damageText}>
+                    Counters
+                  </Text>
+                )}
+                {hits.slice(0, maxChips).map((hit) => (
+                  <View key={hit.id} style={[styles.chip, hit.close && styles.chipClose]}>
+                    <View style={[styles.dot, { backgroundColor: playerColors[hit.color] }]} />
                     <Text
                       maxFontSizeMultiplier={1.2}
-                      style={[
-                        styles.damageText,
-                        hits[maxChips].close && [styles.chipClose, styles.closeText],
-                      ]}
+                      style={[styles.damageText, hit.close && styles.closeText]}
                     >
-                      +{hits.length - maxChips}
+                      {hit.damage}
                     </Text>
-                  )}
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${player.name}: commander tax ${taxes.join(' and ')}`}
-                  onPress={onOpenCounters}
-                  style={({ pressed }) => [
-                    styles.tax,
-                    { width: taxWidth },
-                    taxed && styles.taxDue,
-                    pressed && styles.taxPressed,
-                  ]}
-                >
+                  </View>
+                ))}
+                {hits.length > maxChips && (
                   <Text
-                    allowFontScaling={false}
-                    style={[styles.taxLabel, taxed && styles.taxDueText]}
+                    maxFontSizeMultiplier={1.2}
+                    style={[
+                      styles.damageText,
+                      hits[maxChips].close && [styles.chipClose, styles.closeText],
+                    ]}
                   >
-                    TAX
+                    +{hits.length - maxChips}
                   </Text>
-                  <Text
-                    allowFontScaling={false}
-                    style={[styles.taxValue, taxed && styles.taxDueText]}
-                  >
-                    {taxes.map((tax) => `+${tax}`).join(' ')}
-                  </Text>
-                </Pressable>
-              </View>
+                )}
+                {taxed && (
+                  <View style={[styles.tax, { width: taxWidth }]}>
+                    <Text allowFontScaling={false} style={styles.taxLabel}>
+                      TAX
+                    </Text>
+                    <Text allowFontScaling={false} style={styles.taxValue}>
+                      {taxText}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
             </View>
           );
         }}
@@ -337,31 +324,29 @@ const styles = StyleSheet.create({
   lifeArea: { flex: 1, justifyContent: 'center', pointerEvents: 'none' },
   life: { color: colors.text, fontWeight: '800', fontVariant: ['tabular-nums'] },
   lifeDefeated: { color: colors.textMuted },
-  buttons: { flexDirection: 'row', gap: 6 },
   tax: {
-    minHeight: 44,
-    borderRadius: 12,
+    // Reaches closer to the button's edge than the other chips, to stand out.
+    marginRight: -5,
+    height: 36,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.38)',
+    backgroundColor: colors.accent,
   },
-  taxDue: { backgroundColor: colors.accent },
-  taxPressed: { opacity: 0.7 },
   taxLabel: {
-    color: colors.text,
-    fontSize: 11,
-    lineHeight: 13,
+    color: colors.onAccent,
+    fontSize: 10,
+    lineHeight: 12,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
   taxValue: {
-    color: colors.text,
+    color: colors.onAccent,
     fontSize: 18,
-    lineHeight: 21,
+    lineHeight: 20,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
-  taxDueText: { color: colors.onAccent },
   damage: {
     flexDirection: 'row',
     alignItems: 'center',
